@@ -1,0 +1,145 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Helpers de autenticação
+    // ─────────────────────────────────────────────────────────────────────
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function currentUID() {
+      return request.auth.uid;
+    }
+
+    // Lê o documento do usuário autenticado para verificar sua role
+    function getUserData() {
+      return get(/databases/$(database)/documents/users/$(currentUID())).data;
+    }
+
+    function isRole(role) {
+      return isAuthenticated() && getUserData().role == role;
+    }
+
+    function isAdmin() {
+      return isRole('ADMIN');
+    }
+
+    function isCoord() {
+      return isRole('COORD');
+    }
+
+    function isLider() {
+      return isRole('LIDER');
+    }
+
+    function isAtivista() {
+      return isRole('ATIVISTA');
+    }
+
+    function isAtLeast(role) {
+      let hierarchy = {'ATIVISTA': 1, 'LIDER': 2, 'COORD': 3, 'ADMIN': 4};
+      return isAuthenticated() && hierarchy[getUserData().role] >= hierarchy[role];
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Coleção: users
+    // ─────────────────────────────────────────────────────────────────────
+
+    match /users/{userId} {
+
+      // Leitura: o próprio usuário ou Admin podem ler
+      allow read: if isAuthenticated() && (currentUID() == userId || isAdmin());
+
+      // COORD pode ler seus líderes (usuários com coordId == seu uid)
+      allow read: if isCoord() &&
+                     resource.data.coordId == currentUID();
+
+      // LIDER pode ler seus ativistas
+      allow read: if isLider() &&
+                     resource.data.liderId == currentUID();
+
+      // Criação: apenas ADMIN pode criar usuários
+      allow create: if isAdmin()
+                    && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'isActive', 'createdAt', 'updatedAt'])
+                    && request.resource.data.uid == userId;
+
+      // COORD pode criar líderes vinculados a si mesmo
+      allow create: if isCoord()
+                    && request.resource.data.role == 'LIDER'
+                    && request.resource.data.coordId == currentUID()
+                    && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'coordId', 'rootPath', 'isActive', 'createdAt', 'updatedAt']);
+
+      // LIDER pode criar ativistas vinculados a si mesmo
+      allow create: if isLider()
+                    && request.resource.data.role == 'ATIVISTA'
+                    && request.resource.data.liderId == currentUID()
+                    && request.resource.data.coordId == getUserData().coordId
+                    && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'liderId', 'coordId', 'rootPath', 'isActive', 'createdAt', 'updatedAt']);
+
+      // Atualização: o próprio usuário pode atualizar perfil (exceto role/coordId/liderId)
+      allow update: if isAuthenticated()
+                    && currentUID() == userId
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                       .hasAny(['role', 'coordId', 'liderId', 'rootPath']);
+
+      // Admin pode atualizar qualquer usuário
+      allow update: if isAdmin();
+
+      // COORD pode atualizar seus líderes (exceto mudar role ou hierarquia)
+      allow update: if isCoord()
+                    && resource.data.coordId == currentUID()
+                    && resource.data.role == 'LIDER'
+                    && !request.resource.data.diff(resource.data).affectedKeys()
+                       .hasAny(['role', 'coordId', 'rootPath']);
+
+      // Deleção: apenas Admin
+      allow delete: if isAdmin();
+    }
+
+    // ─────────────────────────────────────────────────────────────────────
+    // Coleção: leads
+    // Path: leads/{leadId}
+    // O documento contém: rootPath = "ID_COORD/ID_LIDER/ID_ATIVISTA"
+    // ─────────────────────────────────────────────────────────────────────
+
+    match /leads/{leadId} {
+
+      // Admin lê tudo
+      allow read: if isAdmin();
+
+      // COORD lê leads de sua hierarquia
+      allow read: if isCoord() &&
+                     resource.data.coordId == currentUID();
+
+      // LIDER lê leads de seus ativistas
+      allow read: if isLider() &&
+                     resource.data.liderId == currentUID();
+
+      // ATIVISTA lê apenas seus próprios leads
+      allow read: if isAtivista() &&
+                     resource.data.ativistaId == currentUID();
+
+      // Criação: qualquer usuário autenticado pode criar lead via link público
+      // (a validação de campos é feita no cliente)
+      allow create: if isAuthenticated()
+                    && request.resource.data.keys().hasAll([
+                       'nome', 'telefone', 'rootPath', 'coordId',
+                       'liderId', 'ativistaId', 'status', 'createdAt', 'updatedAt'
+                    ])
+                    && request.resource.data.status == 'NOVO';
+
+      // Atualização de status: apenas ADMIN e COORD (call center — Sprint 5)
+      allow update: if isAtLeast('COORD');
+
+      // Soft delete: apenas ADMIN
+      allow update: if isAdmin();
+
+      // Deleção física: apenas Admin
+      allow delete: if isAdmin();
+    }
+  }
+}

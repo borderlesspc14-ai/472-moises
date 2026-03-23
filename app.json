@@ -1,0 +1,60 @@
+{
+  "expo": {
+    "name": "Moises App",
+    "slug": "moises-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1B4FCC"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.moises.app",
+      "googleServicesFile": "./GoogleService-Info.plist",
+      "infoPlist": {
+        "NSCameraUsageDescription": "Este app usa a câmera para fotos de perfil.",
+        "NSPhotoLibraryUsageDescription": "Este app acessa a galeria para fotos de perfil."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1B4FCC"
+      },
+      "package": "com.moises.app",
+      "googleServicesFile": "./google-services.json"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "scheme": "moisesapp",
+    "plugins": [
+      "expo-router",
+      "@react-native-firebase/app",
+      "@react-native-firebase/auth",
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "useFrameworks": "static"
+          }
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "109dd8c1-2e21-4b8d-b1ab-6010614b7884"
+      }
+    },
+    "owner": "lucasvinhatti"
+  }
+}

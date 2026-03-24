@@ -55,6 +55,12 @@
         "projectId": "109dd8c1-2e21-4b8d-b1ab-6010614b7884"
       }
     },
-    "owner": "lucasvinhatti"
+    "owner": "lucasvinhatti",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/109dd8c1-2e21-4b8d-b1ab-6010614b7884"
+    }
   }
 }
